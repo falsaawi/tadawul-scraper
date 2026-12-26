@@ -21,7 +21,14 @@ function confBadge(c: Watch["confidence"]) {
 
 function Card({ w }: { w: Watch }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4 flex flex-col gap-2">
+    <div className="rounded-lg border border-border bg-card overflow-hidden flex flex-col">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/collection/watches/w${w.id}.jpg`}
+        alt={`${w.brand} ${w.model}`}
+        className="w-full aspect-[4/5] object-cover bg-black/20"
+      />
+      <div className="p-4 flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -44,6 +51,7 @@ function Card({ w }: { w: Watch }) {
         <div className="text-xs text-muted-foreground">{sar(w.estLow)} – {sar(w.estHigh)}</div>
       </div>
       {w.note && <div className="text-[11px] text-amber-300/80 italic">⚠ {w.note}</div>}
+      </div>
     </div>
   );
 }

@@ -6,7 +6,6 @@ import {
   RefreshCw,
   Loader2,
   TrendingDown,
-  TrendingUp,
   AlertTriangle,
   Circle,
 } from "lucide-react";
@@ -34,7 +33,6 @@ interface ScanData {
   fresh: boolean;
   universe: number;
   dipBuy: Sig[];
-  dontChase: Sig[];
 }
 
 export function ScannerClient() {
@@ -92,7 +90,7 @@ export function ScannerClient() {
               <th className="px-3 py-2 text-left font-medium">Name</th>
               <th className="px-3 py-2 text-right font-medium">Price</th>
               <th className="px-3 py-2 text-right font-medium">5m %</th>
-              <th className="px-3 py-2 text-right font-medium">Day %</th>
+              <th className="px-3 py-2 text-right font-medium">vs Yest %</th>
               <th className="px-3 py-2 text-right font-medium">Bid/Ask</th>
               <th className="px-3 py-2 text-right font-medium">Spr bps</th>
               <th className="px-3 py-2 text-right font-medium">Rng %</th>
@@ -135,7 +133,7 @@ export function ScannerClient() {
                       (s.dayChg ?? 0) > 0 ? "text-green-400" : (s.dayChg ?? 0) < 0 ? "text-red-400" : "text-muted-foreground"
                     }`}
                   >
-                    {s.dayChg != null ? (s.dayChg > 0 ? "+" : "") + s.dayChg + "%" : "—"}
+                    {s.trades > 0 && s.dayChg != null ? (s.dayChg > 0 ? "+" : "") + s.dayChg + "%" : "—"}
                   </td>
                   <td className="px-3 py-2 text-right text-muted-foreground text-xs">
                     {s.bid ?? "—"}/{s.ask ?? "—"}
@@ -200,12 +198,12 @@ export function ScannerClient() {
         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
         <div>
           <span className="font-semibold text-amber-300">Execution-timing aid, not a trading signal.</span>{" "}
-          Backtest on 60 days of 5-min data: the Tadawul intraday tape mean-reverts (sharp moves fade),
+          Backtest on 60 days of 5-min data: the Tadawul intraday tape mean-reverts (sharp drops tend to bounce),
           but <span className="font-semibold">market-order</span> trading of these signals <span className="font-semibold">lost ~23%</span> to
           spread + commission. Only <span className="font-semibold">passive limit orders</span> (buy at the
           bid on dips, sell at the offer) were marginally positive (~+3% before realistic fills). Use this
-          to time entries you already intend to make — <span className="font-semibold">don&apos;t chase</span>,
-          accumulate on dips with limits. Updates every 5 min during Riyadh trading hours. Not investment advice.
+          to time entries you already intend to make — accumulate on dips with limits, never market-buy.
+          Updates every 5 min during Riyadh trading hours. Not investment advice.
         </div>
       </div>
 
@@ -220,21 +218,14 @@ export function ScannerClient() {
             {data?.universe ?? 0} liquid names scanned
             {updated ? ` · checked ${updated.toLocaleTimeString("en-GB")}` : ""}
           </div>
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 gap-5">
             <Table
               title="Dip-buy watch"
               icon={<TrendingDown className="h-4 w-4 text-green-400" />}
               rows={data?.dipBuy ?? []}
               tone="buy"
               showPlan
-              note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Suggestions, not advice — never market-buy."
-            />
-            <Table
-              title="Don't chase"
-              icon={<TrendingUp className="h-4 w-4 text-red-400" />}
-              rows={data?.dontChase ?? []}
-              tone="avoid"
-              note="Sharp up-ticks / new highs / top-of-range — historically fade over the next 5–15 min. Avoid market-buying; scale in later on weakness."
+              note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). vs Yest % = gain over yesterday's last trade (when traded). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Suggestions, not advice — never market-buy."
             />
           </div>
         </>

@@ -31,7 +31,6 @@ export interface SignalSet {
   fresh: boolean;
   universe: number;
   dipBuy: Sig[];
-  dontChase: Sig[];
 }
 
 function round(n: number, dp: number): number {
@@ -127,15 +126,10 @@ export async function computeSignals(): Promise<SignalSet> {
     .sort((a, b) => b.score - a.score)
     .slice(0, 30)
     .map((s, i) => ({ ...s, rank: i + 1 }));
-  const dontChase = liquidSigs
-    .filter((s) => s.ret5v >= 0.003 || s.newHigh || (s.rangePos ?? 0) >= 95)
-    .sort((a, b) => b.ret5v - a.ret5v)
-    .slice(0, 30)
-    .map((s, i) => ({ ...s, rank: i + 1 }));
 
   const ageMin = asOf ? (Date.now() - new Date(asOf).getTime()) / 60000 : null;
   return {
     asOf, ageMinutes: ageMin != null ? Math.round(ageMin) : null,
-    fresh: ageMin != null && ageMin <= 12, universe: liquidSigs.length, dipBuy, dontChase,
+    fresh: ageMin != null && ageMin <= 12, universe: liquidSigs.length, dipBuy,
   };
 }

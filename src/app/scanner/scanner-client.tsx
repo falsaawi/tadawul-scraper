@@ -23,6 +23,10 @@ interface Sig {
   trades: number;
   bid: number | null;
   ask: number | null;
+  entry: number | null;
+  target: number | null;
+  stop: number | null;
+  rank: number | null;
 }
 interface ScanData {
   asOf: string | null;
@@ -61,12 +65,14 @@ export function ScannerClient() {
     rows,
     tone,
     note,
+    showPlan,
   }: {
     title: string;
     icon: React.ReactNode;
     rows: Sig[];
     tone: "buy" | "avoid";
     note: string;
+    showPlan?: boolean;
   }) => (
     <div className="rounded-lg border border-border bg-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border">
@@ -81,6 +87,7 @@ export function ScannerClient() {
         <table className="w-full text-sm">
           <thead className="text-muted-foreground text-xs border-b border-border">
             <tr>
+              <th className="px-3 py-2 text-right font-medium">#</th>
               <th className="px-3 py-2 text-left font-medium">Code</th>
               <th className="px-3 py-2 text-left font-medium">Name</th>
               <th className="px-3 py-2 text-right font-medium">Price</th>
@@ -91,18 +98,26 @@ export function ScannerClient() {
               <th className="px-3 py-2 text-right font-medium">Rng %</th>
               <th className="px-3 py-2 text-right font-medium">Imb</th>
               <th className="px-3 py-2 text-right font-medium">Trades</th>
+              {showPlan && (
+                <>
+                  <th className="px-3 py-2 text-right font-medium text-green-400">Entry</th>
+                  <th className="px-3 py-2 text-right font-medium text-green-400">Target</th>
+                  <th className="px-3 py-2 text-right font-medium text-red-400">Stop</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-muted-foreground text-xs">
+                <td colSpan={showPlan ? 14 : 11} className="px-3 py-6 text-center text-muted-foreground text-xs">
                   No signals right now.
                 </td>
               </tr>
             ) : (
               rows.map((s) => (
                 <tr key={s.symbol} className="border-b border-border/50 hover:bg-accent/40">
+                  <td className="px-3 py-2 text-right font-semibold text-muted-foreground">{s.rank ?? "—"}</td>
                   <td className="px-3 py-2 font-mono text-foreground">{s.symbol}</td>
                   <td className="px-3 py-2 text-foreground max-w-[180px] truncate" title={s.name || ""}>
                     {s.name || "—"}
@@ -135,6 +150,13 @@ export function ScannerClient() {
                     {s.imb ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-right text-muted-foreground">{s.trades}</td>
+                  {showPlan && (
+                    <>
+                      <td className="px-3 py-2 text-right font-medium text-green-400">{s.entry ?? "—"}</td>
+                      <td className="px-3 py-2 text-right text-green-300">{s.target ?? "—"}</td>
+                      <td className="px-3 py-2 text-right text-red-300">{s.stop ?? "—"}</td>
+                    </>
+                  )}
                 </tr>
               ))
             )}
@@ -204,7 +226,8 @@ export function ScannerClient() {
               icon={<TrendingDown className="h-4 w-4 text-green-400" />}
               rows={data?.dipBuy ?? []}
               tone="buy"
-              note="Sharp 5-min drops in liquid names — historically bounce. Enter passively at the bid (tighter spread = better); never market-buy."
+              showPlan
+              note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Suggestions, not advice — never market-buy."
             />
             <Table
               title="Don't chase"

@@ -120,6 +120,12 @@ export function Header() {
             >
               My Expenses
             </Link>
+            <Link
+              href="/collection"
+              className="px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            >
+              Collection
+            </Link>
           </nav>
         </div>
         <div className="flex items-center gap-3">

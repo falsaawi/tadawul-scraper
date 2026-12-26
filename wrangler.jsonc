@@ -31,6 +31,12 @@
   // Browser Rendering — used by the scraper (src/lib/browser.ts).
   "browser": { "binding": "BROWSER" },
 
+  // Email sending (Cloudflare Email Routing) — alerts from trade@saudistock.ai
+  // to the verified destination. Requires Email Routing enabled on the zone.
+  "send_email": [
+    { "name": "SEND_EMAIL", "destination_address": "falsaawi@gmail.com" }
+  ],
+
   // D1 database. database_id is filled in after `wrangler d1 create tadawul`.
   "d1_databases": [
     {

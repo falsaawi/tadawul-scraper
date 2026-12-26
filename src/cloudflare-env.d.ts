@@ -17,6 +17,8 @@ declare global {
     ANTHROPIC_API_KEY?: string;
     RESEND_API_KEY?: string;
     ALERT_EMAIL?: string;
+    // Cloudflare Email Routing send binding (configured in wrangler.jsonc).
+    SEND_EMAIL?: { send(message: unknown): Promise<void> };
   }
 }
 

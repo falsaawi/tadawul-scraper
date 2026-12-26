@@ -5,42 +5,70 @@ import { computeSignals, type Sig } from "./scanner-signals";
 const DISCLAIMER =
   "Execution-timing aid, not a trading signal or investment advice. Backtest: market-order trading of these lost ~23% to spread+commission; only passive limit orders were marginally positive. Figures may be stale/incomplete. Verify before acting.";
 
+const FROM = "trade@saudistock.ai";
+const TO = "falsaawi@gmail.com";
+
 function env() {
   return getCloudflareContext().env as unknown as {
-    RESEND_API_KEY?: string;
-    ALERT_EMAIL?: string;
+    SEND_EMAIL?: { send(m: unknown): Promise<void> };
   };
 }
 
 export function alertsConfigured(): boolean {
-  const e = env();
-  return !!(e.RESEND_API_KEY && e.ALERT_EMAIL);
+  return !!env().SEND_EMAIL;
 }
 
+// Base64-encode a UTF-8 string, wrapped at 76 cols (RFC 2045).
+function b64(s: string): string {
+  const bytes = new TextEncoder().encode(s);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/.{76}/g, "$&\r\n");
+}
+
+function buildMime(subject: string, html: string, text: string): string {
+  const boundary = "b_" + Math.random().toString(36).slice(2);
+  const asciiSubject = subject.replace(/[^\x20-\x7E]/g, "-"); // keep header ASCII
+  return [
+    `From: Tadawul Scanner <${FROM}>`,
+    `To: ${TO}`,
+    `Subject: ${asciiSubject}`,
+    `Message-ID: <${crypto.randomUUID()}@saudistock.ai>`,
+    `Date: ${new Date().toUTCString()}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64(text),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64(html),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+// Send via the Cloudflare Email Routing send binding (from trade@saudistock.ai
+// to the verified destination). cloudflare:email is a workerd built-in, so it's
+// imported dynamically and left external to the bundler.
 export async function sendEmail(subject: string, html: string, text: string) {
   const e = env();
-  if (!e.RESEND_API_KEY || !e.ALERT_EMAIL) {
-    return { ok: false, error: "RESEND_API_KEY / ALERT_EMAIL not configured" };
+  if (!e.SEND_EMAIL) return { ok: false, error: "SEND_EMAIL binding not configured" };
+  try {
+    const { EmailMessage } = await import(
+      /* webpackIgnore: true */ /* turbopackIgnore: true */ "cloudflare:email"
+    );
+    const raw = buildMime(subject, html, text);
+    await e.SEND_EMAIL.send(new EmailMessage(FROM, TO, raw));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${e.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "Tadawul Scanner <onboarding@resend.dev>",
-      to: [e.ALERT_EMAIL],
-      subject,
-      html,
-      text,
-    }),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    return { ok: false, error: `Resend ${res.status}: ${body.slice(0, 200)}` };
-  }
-  return { ok: true };
 }
 
 function riyadhDate(): string {

@@ -465,3 +465,19 @@ model AlertSent {
   @@unique([symbol, kind, date])
   @@index([date])
 }
+
+// Personal watch collection — editable name & estimated value (SAR).
+model WatchItem {
+  id         Int      @id
+  tray       Int
+  slot       Int
+  brand      String
+  model      String
+  ref        String?
+  specs      String?
+  estSar     Int // estimated market value in SAR (editable)
+  confidence String // 'high' | 'medium' | 'low'
+  note       String?
+
+  @@index([tray, slot])
+}

@@ -15,6 +15,8 @@ declare global {
     CRON_SECRET?: string;
     DATABASE_URL?: string;
     ANTHROPIC_API_KEY?: string;
+    RESEND_API_KEY?: string;
+    ALERT_EMAIL?: string;
   }
 }
 

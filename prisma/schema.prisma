@@ -452,3 +452,16 @@ model SukukAnalysis {
   @@index([scope, createdAt])
   @@index([code, createdAt])
 }
+
+// De-dup log for intraday email alerts: one row per (symbol, kind, day) so a
+// given signal is emailed at most once per trading day.
+model AlertSent {
+  id        String   @id @default(cuid())
+  symbol    String
+  kind      String // 'dip' | 'pop'
+  date      String // 'YYYY-MM-DD' (Riyadh)
+  createdAt DateTime @default(now())
+
+  @@unique([symbol, kind, date])
+  @@index([date])
+}

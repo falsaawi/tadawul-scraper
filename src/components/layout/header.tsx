@@ -103,6 +103,12 @@ export function Header() {
               Sukuk
             </Link>
             <Link
+              href="/scanner"
+              className="px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            >
+              Scanner
+            </Link>
+            <Link
               href="/portfolio"
               className="px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             >

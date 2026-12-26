@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { alertsConfigured, runAlerts, sendEmail } from "@/lib/alerts";
+import { alertsConfigured, runAlerts, sendEmail, sendPreview } from "@/lib/alerts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -20,8 +20,14 @@ export async function POST(req: Request) {
       { status: 503 }
     );
   }
-  const sample = new URL(req.url).searchParams.get("sample");
+  const url = new URL(req.url);
+  const sample = url.searchParams.get("sample");
+  const preview = url.searchParams.get("preview");
   try {
+    if (preview) {
+      // Full alert layout built from the current top signals (no strong filter).
+      return NextResponse.json(await sendPreview());
+    }
     if (sample) {
       const now = new Date().toISOString();
       const html = `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:600px">

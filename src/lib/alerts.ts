@@ -90,10 +90,12 @@ function riyadhTime(): string {
 function rowHtml(s: Sig, kind: "dip" | "pop"): string {
   const action =
     kind === "dip"
-      ? `Potential bounce — consider a passive <b>BUY LIMIT</b> near bid ${s.bid ?? "—"} (don't market-buy).`
+      ? `Passive <b>BUY LIMIT</b> @ ${s.entry ?? s.bid ?? "—"}; take profit ${s.target ?? "—"}, stop ${s.stop ?? "—"}. Don't market-buy.`
       : `Fading strength — <b>do not chase</b>; wait for a pullback.`;
   const col = kind === "dip" ? "#dc2626" : "#16a34a";
+  const plan = kind === "dip";
   return `<tr>
+    <td style="padding:6px 10px;text-align:right;font-weight:bold;color:#64748b">${s.rank ?? "—"}</td>
     <td style="padding:6px 10px;font-family:monospace;font-weight:bold">${s.symbol}</td>
     <td style="padding:6px 10px">${s.name ?? "—"}</td>
     <td style="padding:6px 10px;text-align:right">${s.price}</td>
@@ -101,16 +103,17 @@ function rowHtml(s: Sig, kind: "dip" | "pop"): string {
     <td style="padding:6px 10px;text-align:right">${s.dayChg != null ? (s.dayChg > 0 ? "+" : "") + s.dayChg + "%" : "—"}</td>
     <td style="padding:6px 10px;text-align:right">${s.bid ?? "—"}/${s.ask ?? "—"}</td>
     <td style="padding:6px 10px;text-align:right">${s.spreadBps ?? "—"}</td>
-    <td style="padding:6px 10px;text-align:right">${s.rangePos ?? "—"}%</td>
-    <td style="padding:6px 10px;text-align:right">${s.imb ?? "—"}</td>
     <td style="padding:6px 10px;text-align:right">${s.trades}</td>
+    <td style="padding:6px 10px;text-align:right;color:#16a34a;font-weight:bold">${plan ? s.entry ?? "—" : "—"}</td>
+    <td style="padding:6px 10px;text-align:right;color:#16a34a">${plan ? s.target ?? "—" : "—"}</td>
+    <td style="padding:6px 10px;text-align:right;color:#dc2626">${plan ? s.stop ?? "—" : "—"}</td>
     <td style="padding:6px 10px;font-size:12px;color:#475569">${action}</td>
   </tr>`;
 }
 
 function section(title: string, color: string, rows: Sig[], kind: "dip" | "pop"): string {
   if (rows.length === 0) return "";
-  const head = ["Code","Name","Price","5m","Day","Bid/Ask","Spr bps","Rng","Imb","Trades","Action"]
+  const head = ["#","Code","Name","Price","5m","Day","Bid/Ask","Spr bps","Trades","Entry","Target","Stop","Action"]
     .map((h) => `<th style="padding:6px 10px;text-align:left;font-size:12px;color:#64748b">${h}</th>`).join("");
   return `<h3 style="color:${color};margin:18px 0 6px">${title} (${rows.length})</h3>
     <table style="border-collapse:collapse;width:100%;font-size:14px;border:1px solid #e2e8f0">
@@ -127,8 +130,12 @@ function buildEmail(dip: Sig[], pop: Sig[]) {
     ${section("🔺 Don't chase — strength fading", "#16a34a", pop, "pop")}
     <p style="margin-top:18px;font-size:11px;color:#94a3b8;font-style:italic">${DISCLAIMER}</p>
   </div>`;
-  const line = (s: Sig, k: string) =>
-    `${k} ${s.symbol} ${s.name ?? ""} | px ${s.price} | 5m ${s.ret5}% | day ${s.dayChg}% | bid/ask ${s.bid}/${s.ask} | spr ${s.spreadBps}bps | rng ${s.rangePos}% | imb ${s.imb} | trades ${s.trades}`;
+  const line = (s: Sig, k: string) => {
+    const base = `#${s.rank ?? "-"} ${k} ${s.symbol} ${s.name ?? ""} | px ${s.price} | 5m ${s.ret5}% | day ${s.dayChg}% | bid/ask ${s.bid}/${s.ask} | spr ${s.spreadBps}bps | trades ${s.trades}`;
+    return k === "DIP"
+      ? `${base} | ENTRY ${s.entry} -> TARGET ${s.target} / STOP ${s.stop} (passive buy limit)`
+      : `${base} | do not chase`;
+  };
   const text =
     `Tadawul intraday alerts ${riyadhDate()} ${t} (Riyadh)\n\nDIP-BUY (${dip.length}):\n` +
     dip.map((s) => line(s, "DIP")).join("\n") +
@@ -136,6 +143,18 @@ function buildEmail(dip: Sig[], pop: Sig[]) {
     pop.map((s) => line(s, "POP")).join("\n") +
     `\n\n${DISCLAIMER}`;
   return { subject, html, text };
+}
+
+// Send a preview email built from the current top signals (ignores the strong
+// filter, dedup and trading hours) so the live layout can be verified anytime.
+export async function sendPreview(): Promise<Record<string, unknown>> {
+  if (!alertsConfigured()) return { sent: false, reason: "not configured" };
+  const sig = await computeSignals();
+  const dip = sig.dipBuy.slice(0, 8);
+  const pop = sig.dontChase.slice(0, 8);
+  const { subject, html, text } = buildEmail(dip, pop);
+  const r = await sendEmail(`[PREVIEW] ${subject}`, html, text);
+  return { ...r, dip: dip.length, pop: pop.length };
 }
 
 // Evaluate current signals, email only STRONG + NEW ones (deduped per symbol/

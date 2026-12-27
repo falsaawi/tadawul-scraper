@@ -72,12 +72,17 @@ interface DayStat {
   sumNet: number;
   pnl: number;
   cumPnl: number;
+  stratPct: number;
+  mktPct: number | null;
+  stratCumPct: number;
+  mktCumPct: number;
   trades: TrackTrade[];
 }
 interface TrackData {
   stake: number;
   accumulated: AggStat;
   days: DayStat[];
+  benchmark: { stratCumPct: number; mktCumPct: number; alphaPct: number; hasMarket: boolean };
 }
 
 const fmtPct = (v: number) => (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
@@ -399,6 +404,24 @@ export function ScannerClient() {
                 );
               })()}
 
+              {/* Strategy vs market (TASI equal-weight proxy) */}
+              {track.benchmark.hasMarket && (
+                <div className="grid grid-cols-3 gap-px bg-border border-t border-border">
+                  <div className="bg-card p-4">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Strategy (cum.)</div>
+                    <div className={`text-xl font-bold ${posCls(track.benchmark.stratCumPct)}`}>{fmtPct(track.benchmark.stratCumPct)}</div>
+                  </div>
+                  <div className="bg-card p-4">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Market / TASI proxy</div>
+                    <div className={`text-xl font-bold ${posCls(track.benchmark.mktCumPct)}`}>{fmtPct(track.benchmark.mktCumPct)}</div>
+                  </div>
+                  <div className="bg-card p-4">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Alpha vs market</div>
+                    <div className={`text-xl font-bold ${posCls(track.benchmark.alphaPct)}`}>{fmtPct(track.benchmark.alphaPct)}</div>
+                  </div>
+                </div>
+              )}
+
               {/* Per-day summary — click a day to expand its trades */}
               <div className="overflow-x-auto border-t border-border">
                 <table className="w-full text-sm">
@@ -407,6 +430,7 @@ export function ScannerClient() {
                       <th className="px-3 py-2 text-left font-medium">Day</th>
                       <th className="px-3 py-2 text-right font-medium">Trades</th>
                       <th className="px-3 py-2 text-right font-medium">Win %</th>
+                      <th className="px-3 py-2 text-right font-medium">Mkt %</th>
                       <th className="px-3 py-2 text-right font-medium">Day P/L</th>
                       <th className="px-3 py-2 text-right font-medium">Cumulative</th>
                     </tr>
@@ -428,12 +452,13 @@ export function ScannerClient() {
                             </td>
                             <td className="px-3 py-2 text-right text-muted-foreground">{d.n}</td>
                             <td className="px-3 py-2 text-right text-muted-foreground">{(d.winRate * 100).toFixed(0)}%</td>
+                            <td className={`px-3 py-2 text-right ${d.mktPct == null ? "text-muted-foreground" : posCls(d.mktPct)}`}>{d.mktPct == null ? "—" : fmtPct(d.mktPct)}</td>
                             <td className={`px-3 py-2 text-right font-medium ${posCls(d.pnl)}`}>{fmtSar(d.pnl)}</td>
                             <td className={`px-3 py-2 text-right font-bold ${posCls(d.cumPnl)}`}>{fmtSar(d.cumPnl)}</td>
                           </tr>
                           {open && (
                             <tr className="bg-muted/20">
-                              <td colSpan={5} className="px-3 py-3">
+                              <td colSpan={6} className="px-3 py-3">
                                 <div className="text-xs text-muted-foreground mb-2">
                                   {d.n} trade{d.n === 1 ? "" : "s"} on {d.date}
                                 </div>

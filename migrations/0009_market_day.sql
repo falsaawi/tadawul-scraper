@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS "MarketDay" (
+  "date" TEXT NOT NULL PRIMARY KEY,
+  "retPct" REAL NOT NULL,
+  "n" INTEGER NOT NULL
+);

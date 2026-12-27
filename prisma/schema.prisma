@@ -487,6 +487,14 @@ model TradeOutcome {
   @@index([date])
 }
 
+// Daily market benchmark: equal-weight mean day-change across the liquid
+// universe (a TASI proxy), stored per trading day for the track-record vs-market.
+model MarketDay {
+  date   String @id
+  retPct Float // fraction (e.g. -0.0019 = -0.19%)
+  n      Int // names included
+}
+
 // Personal watch collection — editable name & estimated value (SAR).
 model WatchItem {
   id         Int      @id

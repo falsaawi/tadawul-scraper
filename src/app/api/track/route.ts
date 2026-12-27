@@ -28,6 +28,9 @@ function agg(rows: Row[]) {
 // latest day's individual trades. Login-gated by the proxy.
 export async function GET() {
   const all = await prisma.tradeOutcome.findMany({ orderBy: { date: "asc" } });
+  const mkt = new Map<string, number>(
+    (await prisma.marketDay.findMany()).map((m) => [m.date, m.retPct])
+  );
 
   const byDate = new Map<string, typeof all>();
   for (const r of all) {
@@ -36,11 +39,16 @@ export async function GET() {
   }
 
   let cum = 0;
+  let stratCum = 0; // cumulative strategy return (sum of daily avg net)
+  let mktCum = 0; // cumulative market return (TASI proxy)
   const days = [...byDate.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([date, rows]) => {
       const s = agg(rows.map((r) => ({ netPct: r.netPct, exitType: r.exitType })));
       cum += s.pnl;
+      stratCum += s.avgNet;
+      const mktPct = mkt.get(date) ?? null;
+      if (mktPct != null) mktCum += mktPct;
       return {
         date,
         n: s.n,
@@ -48,6 +56,10 @@ export async function GET() {
         sumNet: s.sumNet,
         pnl: s.pnl,
         cumPnl: cum,
+        stratPct: s.avgNet,
+        mktPct,
+        stratCumPct: stratCum,
+        mktCumPct: mktCum,
         trades: rows
           .map((r) => ({
             symbol: r.symbol,
@@ -65,5 +77,11 @@ export async function GET() {
     stake: STAKE,
     accumulated: agg(all.map((r) => ({ netPct: r.netPct, exitType: r.exitType }))),
     days: days.slice(-60),
+    benchmark: {
+      stratCumPct: stratCum,
+      mktCumPct: mktCum,
+      alphaPct: stratCum - mktCum,
+      hasMarket: mkt.size > 0,
+    },
   });
 }

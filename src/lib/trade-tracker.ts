@@ -140,6 +140,32 @@ export async function scoreDay(
   return { scored, already: alerts.length - todo.length, alerts: alerts.length };
 }
 
+// Compute & store the day's equal-weight market return (TASI proxy): the mean
+// cumulative day-change across liquid names, from the last snapshot per symbol.
+export async function computeMarketDay(date: string): Promise<{ retPct: number; n: number } | null> {
+  const start = `${date}T00:00:00.000Z`;
+  const end = `${date}T23:59:59.999Z`;
+  const rows = (await prisma.$queryRawUnsafe(
+    `SELECT AVG(lastTradePctChange)/100.0 AS ret, COUNT(*) AS n FROM (
+       SELECT lastTradePctChange,
+         ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY scrapedAt DESC) rn,
+         numberOfTrades
+       FROM StockRecord WHERE scrapedAt >= ? AND scrapedAt <= ?
+     ) WHERE rn = 1 AND lastTradePctChange IS NOT NULL AND numberOfTrades > 100`,
+    start,
+    end
+  )) as Array<{ ret: number | null; n: number | bigint }>;
+  const ret = rows?.[0]?.ret;
+  const n = Number(rows?.[0]?.n ?? 0);
+  if (ret == null || n === 0) return null;
+  await prisma.marketDay.upsert({
+    where: { date },
+    update: { retPct: ret, n },
+    create: { date, retPct: ret, n },
+  });
+  return { retPct: ret, n };
+}
+
 type Row = { netPct: number; grossPct: number; exitType: string };
 function stats(rows: Row[]) {
   const n = rows.length;
@@ -241,6 +267,7 @@ export async function buildReport(date: string) {
 export async function runDailyReport(): Promise<Record<string, unknown>> {
   const date = riyadhDate();
   const s = await scoreDay(date);
+  await computeMarketDay(date).catch(() => null);
   const any = await prisma.tradeOutcome.count();
   if (any === 0) return { sent: false, reason: "no outcomes yet", ...s };
   const { subject, html, text, today, accumulated } = await buildReport(date);

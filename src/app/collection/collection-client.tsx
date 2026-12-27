@@ -30,15 +30,22 @@ export function CollectionClient() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<number, { model: string; estSar: string }>>({});
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [invest, setInvest] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/collection");
+      const [r, ir] = await Promise.all([fetch("/api/collection"), fetch("/api/investment")]);
       const j = await r.json();
       setItems(j.items ?? []);
       const d: Record<number, { model: string; estSar: string }> = {};
       for (const it of j.items ?? []) d[it.id] = { model: it.model, estSar: String(it.estSar) };
       setDraft(d);
+      try {
+        const ij = await ir.json();
+        setInvest(typeof ij?.totals?.grandTotal === "number" ? ij.totals.grandTotal : null);
+      } catch {
+        setInvest(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -97,6 +104,18 @@ export function CollectionClient() {
         </button>
       </div>
 
+      {/* Net worth rollup: investments + watches */}
+      {invest != null && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Total net worth</div>
+          <div className="text-3xl font-bold text-foreground">{sar(invest + total)}</div>
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            <span>Investments <span className="font-semibold text-foreground">{sar(invest)}</span> <span className="text-xs">({Math.round((invest / (invest + total)) * 100)}%)</span></span>
+            <span>Watches <span className="font-semibold text-foreground">{sar(total)}</span> <span className="text-xs">({Math.round((total / (invest + total)) * 100)}%)</span></span>
+          </div>
+        </div>
+      )}
+
       {/* Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="rounded-lg border border-border bg-card p-4">
@@ -104,7 +123,7 @@ export function CollectionClient() {
           <div className="text-2xl font-bold text-foreground">{items.length}</div>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">Estimated total</div>
+          <div className="text-xs text-muted-foreground">Watch collection value</div>
           <div className="text-2xl font-bold text-foreground">{sar(total)}</div>
         </div>
       </div>

@@ -83,7 +83,7 @@ export async function scoreDay(
     const prev = ti > 0 ? seq[ti - 1].lastTradePrice : null;
     const ret5 = prev && prev > 0 ? last / prev - 1 : 0;
     const drop = Math.max(-ret5, 0);
-    const target = Math.max(ask, last * (1 + Math.max(drop * 0.5, 0.003)));
+    const target = Math.max(ask, last * (1 + Math.max(drop * 0.5, 0.005)));
     const stop = entry * (1 - 0.006);
 
     let exit: number | null = null;

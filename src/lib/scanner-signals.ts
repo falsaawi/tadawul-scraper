@@ -100,9 +100,10 @@ export async function computeSignals(): Promise<SignalSet> {
     const rv = ret5 ?? 0;
     const drop = Math.max(-rv, 0); // positive fraction of the 5-min drop
     // Passive plan: buy limit at the bid; take profit on ~half the drop
-    // reverting (at least the offer / +0.3%); stop ~0.6% below entry.
+    // reverting (at least the offer / +0.5%); stop ~0.6% below entry.
     const entry = bid ?? price;
-    const target = Math.max(ask ?? 0, price * (1 + Math.max(drop * 0.5, 0.003)));
+    // Target floor 0.5% so a target-hit clears the ~0.31% round-trip cost with margin.
+    const target = Math.max(ask ?? 0, price * (1 + Math.max(drop * 0.5, 0.005)));
     const stop = entry * (1 - 0.006);
     sigs.push({
       symbol, name: s0.companyName, price: round(price, 2),

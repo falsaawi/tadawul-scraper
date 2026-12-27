@@ -152,8 +152,19 @@ export async function sendPreview(): Promise<Record<string, unknown>> {
 export async function runAlerts(force = false): Promise<Record<string, unknown>> {
   if (!alertsConfigured()) return { sent: false, reason: "not configured" };
   const sig = await computeSignals();
+  // Quality gate (tuned on live results — shallow dips lost to costs, falling
+  // knives bounce poorly): require a real drop (>=0.8%), skip deepest knives
+  // (<=2.5% and not a new intraday low), keep liquid names. Cap at 10/cycle.
   const STRONG_TRADES = 500;
-  const dipAll = sig.dipBuy.filter((s) => s.trades >= STRONG_TRADES && s.ret5v <= -0.005).slice(0, 15);
+  const dipAll = sig.dipBuy
+    .filter(
+      (s) =>
+        s.trades >= STRONG_TRADES &&
+        s.ret5v <= -0.008 &&
+        s.ret5v >= -0.025 &&
+        !s.newLow
+    )
+    .slice(0, 10);
 
   const date = riyadhDate();
   let dip = dipAll;

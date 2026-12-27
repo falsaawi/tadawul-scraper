@@ -466,6 +466,27 @@ model AlertSent {
   @@index([date])
 }
 
+// Scored outcome of each emailed dip-buy recommendation. One row per
+// (symbol, date); written by the end-of-day tracker so results accumulate
+// even after the raw intraday StockRecord rows are pruned.
+model TradeOutcome {
+  id        String   @id @default(cuid())
+  symbol    String
+  name      String?
+  date      String // 'YYYY-MM-DD' (Riyadh)
+  entry     Float
+  target    Float
+  stop      Float
+  exit      Float
+  exitType  String // 'target' | 'stop' | 'close' | 'flat'
+  grossPct  Float
+  netPct    Float
+  createdAt DateTime @default(now())
+
+  @@unique([symbol, date])
+  @@index([date])
+}
+
 // Personal watch collection — editable name & estimated value (SAR).
 model WatchItem {
   id         Int      @id

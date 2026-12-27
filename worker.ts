@@ -34,9 +34,11 @@ export default {
     //   0 13 * * ...  -> equity historical backfill
     //   0 14 * * ...  -> sukuk board + historical trades (daily incremental)
     //   0 15 * * ...  -> sukuk universe analysis (Claude commentary)
+    //   30 12 * * ... -> end-of-day dip-buy P&L report (email)
     //   */5 ...       -> equity market-watch scrape
     let path = "/api/cron/scrape";
-    if (event.cron.startsWith("0 13 ")) path = "/api/cron/historical";
+    if (event.cron.startsWith("30 12 ")) path = "/api/cron/report";
+    else if (event.cron.startsWith("0 13 ")) path = "/api/cron/historical";
     else if (event.cron.startsWith("0 14 ")) path = "/api/cron/sukuk?mode=daily";
     else if (event.cron.startsWith("0 15 ")) path = "/api/cron/sukuk-analyze";
     const req = new Request(`https://cron.internal${path}`, {

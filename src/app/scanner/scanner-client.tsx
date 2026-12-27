@@ -8,6 +8,7 @@ import {
   TrendingDown,
   AlertTriangle,
   Circle,
+  History,
 } from "lucide-react";
 
 interface Sig {
@@ -34,17 +35,59 @@ interface ScanData {
   universe: number;
   dipBuy: Sig[];
 }
+interface AggStat {
+  n: number;
+  wins: number;
+  winRate: number;
+  avgNet: number;
+  sumNet: number;
+  best: number;
+  worst: number;
+  pnl: number;
+}
+interface DayStat {
+  date: string;
+  n: number;
+  winRate: number;
+  sumNet: number;
+  pnl: number;
+  cumPnl: number;
+}
+interface TrackTrade {
+  symbol: string;
+  name: string | null;
+  entry: number;
+  exit: number;
+  exitType: string;
+  netPct: number;
+}
+interface TrackData {
+  stake: number;
+  accumulated: AggStat;
+  days: DayStat[];
+  latestDate: string | null;
+  trades: TrackTrade[];
+}
+
+const fmtPct = (v: number) => (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
+const fmtSar = (v: number) =>
+  (v >= 0 ? "+" : "") + Math.round(v).toLocaleString("en-US") + " SAR";
+const posCls = (v: number) => (v >= 0 ? "text-green-400" : "text-red-400");
 
 export function ScannerClient() {
   const [data, setData] = useState<ScanData | null>(null);
+  const [track, setTrack] = useState<TrackData | null>(null);
   const [loading, setLoading] = useState(true);
   const [updated, setUpdated] = useState<Date | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/scanner");
+      const [r, tr] = await Promise.all([fetch("/api/scanner"), fetch("/api/track")]);
       const j = await r.json();
       setData(j);
+      try {
+        setTrack(await tr.json());
+      } catch {}
       setUpdated(new Date());
     } finally {
       setLoading(false);
@@ -228,6 +271,103 @@ export function ScannerClient() {
               note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). vs Yest % = gain over yesterday's last trade (when traded). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Suggestions, not advice — never market-buy."
             />
           </div>
+
+          {/* Track record of the emailed dip-buy recommendations */}
+          {track && track.accumulated.n > 0 && (
+            <div className="rounded-lg border border-border bg-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+                <History className="h-4 w-4 text-primary" />
+                <h2 className="font-semibold text-foreground">Alert track record</h2>
+                <span className="text-xs text-muted-foreground">
+                  (emailed dip-buys · {track.days.length} day{track.days.length === 1 ? "" : "s"} · {track.stake.toLocaleString("en-US")} SAR/trade)
+                </span>
+              </div>
+
+              {/* Accumulated stat cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border">
+                <div className="bg-card p-4">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Accumulated P/L</div>
+                  <div className={`text-2xl font-bold ${posCls(track.accumulated.pnl)}`}>{fmtSar(track.accumulated.pnl)}</div>
+                </div>
+                <div className="bg-card p-4">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Win rate</div>
+                  <div className="text-2xl font-bold text-foreground">{(track.accumulated.winRate * 100).toFixed(0)}%</div>
+                  <div className="text-[11px] text-muted-foreground">{track.accumulated.wins}/{track.accumulated.n} trades</div>
+                </div>
+                <div className="bg-card p-4">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Avg / trade</div>
+                  <div className={`text-2xl font-bold ${posCls(track.accumulated.avgNet)}`}>{fmtPct(track.accumulated.avgNet)}</div>
+                  <div className="text-[11px] text-muted-foreground">net of costs</div>
+                </div>
+                <div className="bg-card p-4">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Best / Worst</div>
+                  <div className="text-sm font-bold text-green-400">{fmtPct(track.accumulated.best)}</div>
+                  <div className="text-sm font-bold text-red-400">{fmtPct(track.accumulated.worst)}</div>
+                </div>
+              </div>
+
+              {/* Per-day table */}
+              <div className="overflow-x-auto border-t border-border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/30 text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-medium">Day</th>
+                      <th className="px-3 py-2 text-right font-medium">Trades</th>
+                      <th className="px-3 py-2 text-right font-medium">Win %</th>
+                      <th className="px-3 py-2 text-right font-medium">Day P/L</th>
+                      <th className="px-3 py-2 text-right font-medium">Cumulative</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...track.days].reverse().map((d) => (
+                      <tr key={d.date} className="border-t border-border">
+                        <td className="px-3 py-2 font-mono text-foreground">{d.date}</td>
+                        <td className="px-3 py-2 text-right text-muted-foreground">{d.n}</td>
+                        <td className="px-3 py-2 text-right text-muted-foreground">{(d.winRate * 100).toFixed(0)}%</td>
+                        <td className={`px-3 py-2 text-right font-medium ${posCls(d.pnl)}`}>{fmtSar(d.pnl)}</td>
+                        <td className={`px-3 py-2 text-right font-bold ${posCls(d.cumPnl)}`}>{fmtSar(d.cumPnl)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Latest day's trades */}
+              {track.trades.length > 0 && (
+                <div className="overflow-x-auto border-t border-border">
+                  <div className="px-3 pt-3 text-xs text-muted-foreground">Trades on {track.latestDate}</div>
+                  <table className="w-full text-sm">
+                    <thead className="text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium">Code</th>
+                        <th className="px-3 py-2 text-left font-medium">Name</th>
+                        <th className="px-3 py-2 text-right font-medium">Entry</th>
+                        <th className="px-3 py-2 text-right font-medium">Exit</th>
+                        <th className="px-3 py-2 text-center font-medium">Via</th>
+                        <th className="px-3 py-2 text-right font-medium">Net</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {track.trades.map((t) => (
+                        <tr key={t.symbol} className="border-t border-border">
+                          <td className="px-3 py-2 font-mono font-bold text-foreground">{t.symbol}</td>
+                          <td className="px-3 py-2 text-muted-foreground truncate max-w-[180px]">{t.name ?? "—"}</td>
+                          <td className="px-3 py-2 text-right text-foreground">{t.entry.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-right text-foreground">{t.exit.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-center text-xs text-muted-foreground">{t.exitType}</td>
+                          <td className={`px-3 py-2 text-right font-bold ${posCls(t.netPct)}`}>{fmtPct(t.netPct)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="px-4 py-3 text-[11px] text-muted-foreground border-t border-border italic">
+                Each emailed dip-buy scored end-of-day: passive bid entry (assumes fill), exit at target/stop/close on 5-min data, {track.stake.toLocaleString("en-US")} SAR/trade, ~0.31% round-trip cost. Tracking only — not investment advice.
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

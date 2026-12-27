@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Fragment, useEffect, useState, useCallback } from "react";
 import {
   Radar,
   RefreshCw,
@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Circle,
   History,
+  ChevronRight,
 } from "lucide-react";
 
 interface Sig {
@@ -45,14 +46,6 @@ interface AggStat {
   worst: number;
   pnl: number;
 }
-interface DayStat {
-  date: string;
-  n: number;
-  winRate: number;
-  sumNet: number;
-  pnl: number;
-  cumPnl: number;
-}
 interface TrackTrade {
   symbol: string;
   name: string | null;
@@ -61,12 +54,19 @@ interface TrackTrade {
   exitType: string;
   netPct: number;
 }
+interface DayStat {
+  date: string;
+  n: number;
+  winRate: number;
+  sumNet: number;
+  pnl: number;
+  cumPnl: number;
+  trades: TrackTrade[];
+}
 interface TrackData {
   stake: number;
   accumulated: AggStat;
   days: DayStat[];
-  latestDate: string | null;
-  trades: TrackTrade[];
 }
 
 const fmtPct = (v: number) => (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
@@ -77,6 +77,7 @@ const posCls = (v: number) => (v >= 0 ? "text-green-400" : "text-red-400");
 export function ScannerClient() {
   const [data, setData] = useState<ScanData | null>(null);
   const [track, setTrack] = useState<TrackData | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [updated, setUpdated] = useState<Date | null>(null);
 
@@ -306,7 +307,7 @@ export function ScannerClient() {
                 </div>
               </div>
 
-              {/* Per-day table */}
+              {/* Per-day summary — click a day to expand its trades */}
               <div className="overflow-x-auto border-t border-border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/30 text-muted-foreground">
@@ -319,52 +320,69 @@ export function ScannerClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...track.days].reverse().map((d) => (
-                      <tr key={d.date} className="border-t border-border">
-                        <td className="px-3 py-2 font-mono text-foreground">{d.date}</td>
-                        <td className="px-3 py-2 text-right text-muted-foreground">{d.n}</td>
-                        <td className="px-3 py-2 text-right text-muted-foreground">{(d.winRate * 100).toFixed(0)}%</td>
-                        <td className={`px-3 py-2 text-right font-medium ${posCls(d.pnl)}`}>{fmtSar(d.pnl)}</td>
-                        <td className={`px-3 py-2 text-right font-bold ${posCls(d.cumPnl)}`}>{fmtSar(d.cumPnl)}</td>
-                      </tr>
-                    ))}
+                    {[...track.days].reverse().map((d) => {
+                      const open = openDay === d.date;
+                      return (
+                        <Fragment key={d.date}>
+                          <tr
+                            onClick={() => setOpenDay(open ? null : d.date)}
+                            className="border-t border-border cursor-pointer hover:bg-accent/50"
+                          >
+                            <td className="px-3 py-2 font-mono text-foreground">
+                              <span className="inline-flex items-center gap-1.5">
+                                <ChevronRight className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+                                {d.date}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-right text-muted-foreground">{d.n}</td>
+                            <td className="px-3 py-2 text-right text-muted-foreground">{(d.winRate * 100).toFixed(0)}%</td>
+                            <td className={`px-3 py-2 text-right font-medium ${posCls(d.pnl)}`}>{fmtSar(d.pnl)}</td>
+                            <td className={`px-3 py-2 text-right font-bold ${posCls(d.cumPnl)}`}>{fmtSar(d.cumPnl)}</td>
+                          </tr>
+                          {open && (
+                            <tr className="bg-muted/20">
+                              <td colSpan={5} className="px-3 py-3">
+                                <div className="text-xs text-muted-foreground mb-2">
+                                  {d.n} trade{d.n === 1 ? "" : "s"} on {d.date}
+                                </div>
+                                <div className="overflow-x-auto rounded-md border border-border">
+                                  <table className="w-full text-sm">
+                                    <thead className="bg-card text-muted-foreground">
+                                      <tr>
+                                        <th className="px-3 py-2 text-left font-medium">Code</th>
+                                        <th className="px-3 py-2 text-left font-medium">Name</th>
+                                        <th className="px-3 py-2 text-right font-medium">Entry</th>
+                                        <th className="px-3 py-2 text-right font-medium">Exit</th>
+                                        <th className="px-3 py-2 text-center font-medium">Via</th>
+                                        <th className="px-3 py-2 text-right font-medium">Net</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {d.trades.map((t) => (
+                                        <tr key={t.symbol} className="border-t border-border">
+                                          <td className="px-3 py-2 font-mono font-bold text-foreground">{t.symbol}</td>
+                                          <td className="px-3 py-2 text-muted-foreground truncate max-w-[180px]">{t.name ?? "—"}</td>
+                                          <td className="px-3 py-2 text-right text-foreground">{t.entry.toFixed(2)}</td>
+                                          <td className="px-3 py-2 text-right text-foreground">{t.exit.toFixed(2)}</td>
+                                          <td className="px-3 py-2 text-center text-xs text-muted-foreground">{t.exitType}</td>
+                                          <td className={`px-3 py-2 text-right font-bold ${posCls(t.netPct)}`}>{fmtPct(t.netPct)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
 
-              {/* Latest day's trades */}
-              {track.trades.length > 0 && (
-                <div className="overflow-x-auto border-t border-border">
-                  <div className="px-3 pt-3 text-xs text-muted-foreground">Trades on {track.latestDate}</div>
-                  <table className="w-full text-sm">
-                    <thead className="text-muted-foreground">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium">Code</th>
-                        <th className="px-3 py-2 text-left font-medium">Name</th>
-                        <th className="px-3 py-2 text-right font-medium">Entry</th>
-                        <th className="px-3 py-2 text-right font-medium">Exit</th>
-                        <th className="px-3 py-2 text-center font-medium">Via</th>
-                        <th className="px-3 py-2 text-right font-medium">Net</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {track.trades.map((t) => (
-                        <tr key={t.symbol} className="border-t border-border">
-                          <td className="px-3 py-2 font-mono font-bold text-foreground">{t.symbol}</td>
-                          <td className="px-3 py-2 text-muted-foreground truncate max-w-[180px]">{t.name ?? "—"}</td>
-                          <td className="px-3 py-2 text-right text-foreground">{t.entry.toFixed(2)}</td>
-                          <td className="px-3 py-2 text-right text-foreground">{t.exit.toFixed(2)}</td>
-                          <td className="px-3 py-2 text-center text-xs text-muted-foreground">{t.exitType}</td>
-                          <td className={`px-3 py-2 text-right font-bold ${posCls(t.netPct)}`}>{fmtPct(t.netPct)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
               <div className="px-4 py-3 text-[11px] text-muted-foreground border-t border-border italic">
-                Each emailed dip-buy scored end-of-day: passive bid entry (assumes fill), exit at target/stop/close on 5-min data, {track.stake.toLocaleString("en-US")} SAR/trade, ~0.31% round-trip cost. Tracking only — not investment advice.
+                Click a day to see its trades. Each emailed dip-buy scored end-of-day: passive bid entry (assumes fill), exit at target/stop/close on 5-min data, {track.stake.toLocaleString("en-US")} SAR/trade, ~0.31% round-trip cost. Tracking only — not investment advice.
               </div>
             </div>
           )}

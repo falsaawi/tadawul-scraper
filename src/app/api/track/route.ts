@@ -29,41 +29,41 @@ function agg(rows: Row[]) {
 export async function GET() {
   const all = await prisma.tradeOutcome.findMany({ orderBy: { date: "asc" } });
 
-  const byDate = new Map<string, Row[]>();
+  const byDate = new Map<string, typeof all>();
   for (const r of all) {
     if (!byDate.has(r.date)) byDate.set(r.date, []);
-    byDate.get(r.date)!.push({ netPct: r.netPct, exitType: r.exitType });
+    byDate.get(r.date)!.push(r);
   }
 
   let cum = 0;
   const days = [...byDate.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([date, rows]) => {
-      const s = agg(rows);
+      const s = agg(rows.map((r) => ({ netPct: r.netPct, exitType: r.exitType })));
       cum += s.pnl;
-      return { date, n: s.n, winRate: s.winRate, sumNet: s.sumNet, pnl: s.pnl, cumPnl: cum };
+      return {
+        date,
+        n: s.n,
+        winRate: s.winRate,
+        sumNet: s.sumNet,
+        pnl: s.pnl,
+        cumPnl: cum,
+        trades: rows
+          .map((r) => ({
+            symbol: r.symbol,
+            name: r.name,
+            entry: r.entry,
+            exit: r.exit,
+            exitType: r.exitType,
+            netPct: r.netPct,
+          }))
+          .sort((a, b) => b.netPct - a.netPct),
+      };
     });
-
-  const latestDate = days.length ? days[days.length - 1].date : null;
-  const trades = latestDate
-    ? all
-        .filter((r) => r.date === latestDate)
-        .map((r) => ({
-          symbol: r.symbol,
-          name: r.name,
-          entry: r.entry,
-          exit: r.exit,
-          exitType: r.exitType,
-          netPct: r.netPct,
-        }))
-        .sort((a, b) => b.netPct - a.netPct)
-    : [];
 
   return NextResponse.json({
     stake: STAKE,
     accumulated: agg(all.map((r) => ({ netPct: r.netPct, exitType: r.exitType }))),
-    days: days.slice(-30),
-    latestDate,
-    trades,
+    days: days.slice(-60),
   });
 }

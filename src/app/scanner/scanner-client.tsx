@@ -20,6 +20,7 @@ import {
   Circle,
   History,
   ChevronRight,
+  Download,
 } from "lucide-react";
 
 interface Sig {
@@ -110,6 +111,39 @@ export function ScannerClient() {
     const t = setInterval(load, 5 * 60 * 1000); // refresh every 5 min
     return () => clearInterval(t);
   }, [load]);
+
+  const downloadCsv = useCallback(() => {
+    if (!track) return;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = ["date", "symbol", "name", "entry", "exit", "exitType", "netPct", "pnlSar"];
+    const lines = [header.join(",")];
+    for (const d of track.days) {
+      for (const t of d.trades) {
+        lines.push(
+          [
+            d.date,
+            t.symbol,
+            esc(t.name ?? ""),
+            t.entry.toFixed(2),
+            t.exit.toFixed(2),
+            t.exitType,
+            (t.netPct * 100).toFixed(3),
+            Math.round(t.netPct * track.stake),
+          ].join(",")
+        );
+      }
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tadawul-track-record-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [track]);
 
   const Table = ({
     title,
@@ -292,6 +326,12 @@ export function ScannerClient() {
                 <span className="text-xs text-muted-foreground">
                   (emailed dip-buys · {track.days.length} day{track.days.length === 1 ? "" : "s"} · {track.stake.toLocaleString("en-US")} SAR/trade)
                 </span>
+                <button
+                  onClick={downloadCsv}
+                  className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent border border-border"
+                >
+                  <Download className="h-3.5 w-3.5" /> CSV
+                </button>
               </div>
 
               {/* Accumulated stat cards */}

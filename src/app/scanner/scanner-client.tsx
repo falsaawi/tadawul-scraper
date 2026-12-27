@@ -2,6 +2,16 @@
 
 import { Fragment, useEffect, useState, useCallback } from "react";
 import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
+} from "recharts";
+import {
   Radar,
   RefreshCw,
   Loader2,
@@ -306,6 +316,48 @@ export function ScannerClient() {
                   <div className="text-sm font-bold text-red-400">{fmtPct(track.accumulated.worst)}</div>
                 </div>
               </div>
+
+              {/* Equity curve — cumulative P/L over time */}
+              {(() => {
+                const curve = track.days.map((d) => ({ date: d.date.slice(5), cum: Math.round(d.cumPnl) }));
+                const last = curve.length ? curve[curve.length - 1].cum : 0;
+                const col = last >= 0 ? "#22c55e" : "#ef4444";
+                const cums = curve.map((c) => c.cum);
+                const mn = Math.min(0, ...cums);
+                const mx = Math.max(0, ...cums);
+                const pad = Math.max(200, (mx - mn) * 0.15);
+                const dom: [number, number] = [
+                  Math.floor((mn - pad) / 100) * 100,
+                  Math.ceil((mx + pad) / 100) * 100,
+                ];
+                const yfmt = (v: number) =>
+                  Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + "k" : String(Math.round(v));
+                return (
+                  <div className="border-t border-border px-2 pt-4 pb-1">
+                    <div className="px-2 text-xs text-muted-foreground mb-1">Cumulative P/L (SAR)</div>
+                    <ResponsiveContainer width="100%" height={200}>
+                      <AreaChart data={curve} margin={{ top: 5, right: 16, left: 4, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={col} stopOpacity={0.25} />
+                            <stop offset="95%" stopColor={col} stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(215 20% 16%)" />
+                        <XAxis dataKey="date" tick={{ fontSize: 10, fill: "hsl(215 16% 56%)" }} stroke="hsl(215 20% 16%)" />
+                        <YAxis domain={dom} tick={{ fontSize: 10, fill: "hsl(215 16% 56%)" }} tickFormatter={yfmt} stroke="hsl(215 20% 16%)" width={44} />
+                        <Tooltip
+                          contentStyle={{ background: "hsl(222 47% 9%)", border: "1px solid hsl(215 20% 16%)", borderRadius: "8px", color: "hsl(210 40% 92%)", fontSize: 12 }}
+                          formatter={(v) => [Math.round(Number(v)).toLocaleString("en-US") + " SAR", "Cumulative"]}
+                          labelStyle={{ fontWeight: 600, color: "hsl(210 40% 92%)" }}
+                        />
+                        <ReferenceLine y={0} stroke="hsl(215 16% 56%)" strokeDasharray="4 4" />
+                        <Area type="monotone" dataKey="cum" stroke={col} fill="url(#eqGrad)" strokeWidth={2} dot={{ r: 2, fill: col }} connectNulls />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                );
+              })()}
 
               {/* Per-day summary — click a day to expand its trades */}
               <div className="overflow-x-auto border-t border-border">

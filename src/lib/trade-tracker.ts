@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { sendEmail } from "./alerts";
+import { snapshotNetWorth } from "./net-worth";
 
 // Cost + sizing assumptions for the P&L tracker.
 const COMM = 0.00155; // commission per side (Saudi retail ~15.5 bps)
@@ -268,6 +269,7 @@ export async function runDailyReport(): Promise<Record<string, unknown>> {
   const date = riyadhDate();
   const s = await scoreDay(date);
   await computeMarketDay(date).catch(() => null);
+  await snapshotNetWorth(date).catch(() => null);
   const any = await prisma.tradeOutcome.count();
   if (any === 0) return { sent: false, reason: "no outcomes yet", ...s };
   const { subject, html, text, today, accumulated } = await buildReport(date);

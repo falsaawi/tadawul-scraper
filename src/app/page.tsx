@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { Header } from "@/components/layout/header";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
+import { OverviewStrip } from "@/components/dashboard/overview-strip";
 import { ScrapeTrigger } from "@/components/dashboard/scrape-trigger";
 import { MarketTable } from "@/components/dashboard/market-table";
 import { ScrapeStatus } from "@/components/dashboard/scrape-status";
@@ -33,6 +34,8 @@ export default function DashboardPage() {
             <ExportButtons />
           </div>
         </div>
+
+        <OverviewStrip />
 
         <SummaryCards />
 

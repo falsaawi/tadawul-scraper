@@ -487,6 +487,15 @@ model TradeOutcome {
   @@index([date])
 }
 
+// Daily snapshot of total net worth (investments + watch collection), for the
+// net-worth history chart.
+model NetWorthSnapshot {
+  date        String @id // 'YYYY-MM-DD' (Riyadh)
+  investments Float
+  watches     Float
+  total       Float
+}
+
 // Daily market benchmark: equal-weight mean day-change across the liquid
 // universe (a TASI proxy), stored per trading day for the track-record vs-market.
 model MarketDay {

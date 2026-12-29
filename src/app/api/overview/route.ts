@@ -2,13 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { snapshotNetWorth } from "@/lib/net-worth";
 import { riyadhDate } from "@/lib/trade-tracker";
+import { CFG, netReturn } from "@/lib/momentum-core";
 
 export const dynamic = "force-dynamic";
 
-const STAKE = 10000;
-
 // GET /api/overview -> personal finance overview for the dashboard:
-// net worth (+history), investment P/L, alert-strategy summary, today's alerts.
+// net worth (+history), investment P/L and the new-high strategy summary.
 // Also records today's net-worth snapshot. Login-gated by the proxy.
 export async function GET() {
   const date = riyadhDate();
@@ -19,32 +18,19 @@ export async function GET() {
     nw = { investments: 0, investmentsCost: 0, watches: 0, total: 0, cash: 0, saudi: 0, funds: 0, usa: 0, gulf: 0 };
   }
 
-  const [history, outcomes, marketDays, todayAlerts] = await Promise.all([
+  const [history, day, held, closed] = await Promise.all([
     prisma.netWorthSnapshot.findMany({ orderBy: { date: "asc" } }),
-    prisma.tradeOutcome.findMany({ select: { date: true, netPct: true } }),
-    prisma.marketDay.findMany(),
-    prisma.alertSent.count({ where: { date, kind: "dip" } }),
+    prisma.strategyDay.findFirst({ orderBy: { date: "desc" } }),
+    prisma.strategyPosition.findMany({ where: { status: { in: ["open", "exiting"] } } }),
+    prisma.strategyPosition.findMany({ where: { status: "closed" }, select: { netPct: true } }),
   ]);
 
-  // Alert-strategy summary (cumulative, + alpha vs market)
-  const nets = outcomes.map((o) => o.netPct);
-  const n = nets.length;
-  const wins = nets.filter((v) => v > 0).length;
-  const sumNet = nets.reduce((a, b) => a + b, 0);
-
-  const mkt = new Map(marketDays.map((m) => [m.date, m.retPct]));
-  const byDate = new Map<string, number[]>();
-  for (const o of outcomes) {
-    if (!byDate.has(o.date)) byDate.set(o.date, []);
-    byDate.get(o.date)!.push(o.netPct);
-  }
-  let stratCum = 0;
-  let mktCum = 0;
-  for (const [d, arr] of byDate) {
-    stratCum += arr.reduce((a, b) => a + b, 0) / arr.length;
-    const m = mkt.get(d);
-    if (m != null) mktCum += m;
-  }
+  // New-high strategy summary (paper portfolio).
+  const nets = closed.map((c) => c.netPct ?? 0);
+  const openSum = held.reduce(
+    (a, x) => a + (x.entryPrice != null && x.lastPrice != null ? netReturn(x.entryPrice, x.lastPrice) : 0),
+    0
+  );
 
   return NextResponse.json({
     netWorth: {
@@ -56,17 +42,20 @@ export async function GET() {
       investmentsPnlPct: nw.investmentsCost > 0 ? (nw.investments - nw.investmentsCost) / nw.investmentsCost : 0,
     },
     history: history.map((h) => ({ date: h.date, total: h.total, investments: h.investments, watches: h.watches })),
-    track: {
-      days: byDate.size,
-      trades: n,
-      winRate: n > 0 ? wins / n : 0,
-      pnlSar: STAKE * sumNet,
-      stratCumPct: stratCum,
-      mktCumPct: mktCum,
-      alphaPct: stratCum - mktCum,
-      hasMarket: mkt.size > 0,
-    },
-    todayAlerts,
-    stake: STAKE,
+    strategy: day
+      ? {
+          date: day.date,
+          gateOn: day.gateOn === 1,
+          gapPct: day.gapPct,
+          open: held.length,
+          maxPositions: CFG.NPOS,
+          buys: (JSON.parse(day.buys) as string[]).length,
+          sells: (JSON.parse(day.sells) as unknown[]).length,
+          closed: nets.length,
+          winRate: nets.length ? nets.filter((v) => v > 0).length / nets.length : 0,
+          pnlSar: CFG.STAKE * (nets.reduce((x, y) => x + y, 0) + openSum),
+        }
+      : null,
+    stake: CFG.STAKE,
   });
 }

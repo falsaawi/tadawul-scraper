@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, useCallback } from "react";
+import { StrategyPanel } from "@/components/scanner/strategy-panel";
 import {
   AreaChart,
   Area,
@@ -94,6 +95,7 @@ export function ScannerClient() {
   const [data, setData] = useState<ScanData | null>(null);
   const [track, setTrack] = useState<TrackData | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const [showArchive, setShowArchive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [updated, setUpdated] = useState<Date | null>(null);
 
@@ -286,17 +288,16 @@ export function ScannerClient() {
         </div>
       </div>
 
-      {/* Honest framing */}
+      <StrategyPanel />
+
+      {/* What the intraday list below is, and is not */}
       <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-200/80 flex gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
         <div>
-          <span className="font-semibold text-amber-300">Execution-timing aid, not a trading signal.</span>{" "}
-          Backtest on 60 days of 5-min data: the Tadawul intraday tape mean-reverts (sharp drops tend to bounce),
-          but <span className="font-semibold">market-order</span> trading of these signals <span className="font-semibold">lost ~23%</span> to
-          spread + commission. Only <span className="font-semibold">passive limit orders</span> (buy at the
-          bid on dips, sell at the offer) were marginally positive (~+3% before realistic fills). Use this
-          to time entries you already intend to make — accumulate on dips with limits, never market-buy.
-          Updates every 5 min during Riyadh trading hours. Not investment advice.
+          <span className="font-semibold text-amber-300">The intraday dip list below is information only.</span>{" "}
+          Replayed over 186 trading days (Apr–Dec 2026), buying these dips lost money after commission and spread on
+          about 97% of days, so the dip-buy emails were stopped on 29 Dec 2026. The list still updates every 5 min
+          during Riyadh trading hours. Not investment advice.
         </div>
       </div>
 
@@ -313,12 +314,12 @@ export function ScannerClient() {
           </div>
           <div className="grid grid-cols-1 gap-5">
             <Table
-              title="Dip-buy watch"
+              title="Intraday dips (information only)"
               icon={<TrendingDown className="h-4 w-4 text-green-400" />}
               rows={data?.dipBuy ?? []}
               tone="buy"
               showPlan
-              note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). vs Yest % = gain over yesterday's last trade (when traded). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Suggestions, not advice — never market-buy."
+              note="Ranked best-first by setup quality (dip size, tight spread, buyer support, near day-low, liquidity). vs Yest % = gain over yesterday's last trade (when traded). Entry = passive limit at the bid · Target = ~half the drop reverting · Stop = ~0.6% below entry. Shown for reference: buying these did not pay after costs."
             />
           </div>
 
@@ -327,18 +328,26 @@ export function ScannerClient() {
             <div className="rounded-lg border border-border bg-card overflow-hidden">
               <div className="px-4 py-3 border-b border-border flex items-center gap-2">
                 <History className="h-4 w-4 text-primary" />
-                <h2 className="font-semibold text-foreground">Alert track record</h2>
+                <h2 className="font-semibold text-foreground">Archive: dip-buy alert record</h2>
                 <span className="text-xs text-muted-foreground">
-                  (emailed dip-buys · {track.days.length} day{track.days.length === 1 ? "" : "s"} · {track.stake.toLocaleString("en-US")} SAR/trade)
+                  (stopped 29 Dec 2026 · {track.days.length} day{track.days.length === 1 ? "" : "s"} · {track.stake.toLocaleString("en-US")} SAR/trade)
                 </span>
                 <button
-                  onClick={downloadCsv}
+                  onClick={() => setShowArchive((v) => !v)}
                   className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent border border-border"
+                >
+                  {showArchive ? "Hide" : "Show"}
+                </button>
+                <button
+                  onClick={downloadCsv}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent border border-border"
                 >
                   <Download className="h-3.5 w-3.5" /> CSV
                 </button>
               </div>
 
+              {showArchive && (
+                <>
               {/* Accumulated stat cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border">
                 <div className="bg-card p-4">
@@ -501,6 +510,8 @@ export function ScannerClient() {
               <div className="px-4 py-3 text-[11px] text-muted-foreground border-t border-border italic">
                 Click a day to see its trades. Each emailed dip-buy scored end-of-day: passive bid entry (assumes fill), exit at target/stop/close on 5-min data, {track.stake.toLocaleString("en-US")} SAR/trade, ~0.31% round-trip cost. Tracking only — not investment advice.
               </div>
+                </>
+              )}
             </div>
           )}
         </>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import { Wallet, TrendingUp, Activity, Bell } from "lucide-react";
+import { Wallet, TrendingUp, Activity, Target } from "lucide-react";
 
 interface Overview {
   netWorth: {
@@ -14,8 +14,18 @@ interface Overview {
     investmentsPnlPct: number;
   };
   history: { date: string; total: number; investments: number; watches: number }[];
-  track: { days: number; trades: number; winRate: number; pnlSar: number; alphaPct: number; hasMarket: boolean };
-  todayAlerts: number;
+  strategy: {
+    date: string;
+    gateOn: boolean;
+    gapPct: number;
+    open: number;
+    maxPositions: number;
+    buys: number;
+    sells: number;
+    closed: number;
+    winRate: number;
+    pnlSar: number;
+  } | null;
 }
 
 const sar = (v: number) => Math.round(v).toLocaleString("en-US") + " SAR";
@@ -35,6 +45,7 @@ export function OverviewStrip() {
 
   if (!ov) return null;
   const nw = ov.netWorth;
+  const st = ov.strategy;
   const curve = ov.history.map((h) => ({ date: h.date.slice(5), total: Math.round(h.total) }));
 
   return (
@@ -80,27 +91,39 @@ export function OverviewStrip() {
           <div className={`text-[11px] ${pos(nw.investmentsPnlPct)}`}>{pct(nw.investmentsPnlPct)} on cost</div>
         </Link>
 
-        {/* Alert strategy */}
+        {/* New-high strategy: market filter */}
         <Link href="/scanner" className="bg-card p-4 hover:bg-accent/40 transition-colors">
           <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-            <Activity className="h-3.5 w-3.5" /> Alert strategy
+            <Activity className="h-3.5 w-3.5" /> Market filter
           </div>
-          <div className={`text-2xl font-bold mt-0.5 ${pos(ov.track.pnlSar)}`}>{sarSigned(ov.track.pnlSar)}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {ov.track.trades} trades · {(ov.track.winRate * 100).toFixed(0)}% win
-            {ov.track.hasMarket && (
-              <> · <span className={pos(ov.track.alphaPct)}>alpha {pct(ov.track.alphaPct)}</span></>
-            )}
-          </div>
+          {st ? (
+            <>
+              <div className={`text-2xl font-bold mt-0.5 ${st.gateOn ? "text-green-400" : "text-amber-400"}`}>
+                {st.gateOn ? "ON" : "OFF"}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                index {pct(st.gapPct)} vs 200-day avg · {st.gateOn ? `${st.buys} to buy, ${st.sells} to sell` : "no buying"}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-bold text-foreground mt-0.5">-</div>
+              <div className="text-[11px] text-muted-foreground">first update after the next close</div>
+            </>
+          )}
         </Link>
 
-        {/* Today's alerts */}
+        {/* New-high strategy: paper portfolio */}
         <Link href="/scanner" className="bg-card p-4 hover:bg-accent/40 transition-colors">
           <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-            <Bell className="h-3.5 w-3.5" /> Alerts today
+            <Target className="h-3.5 w-3.5" /> Strategy P/L
           </div>
-          <div className="text-2xl font-bold text-foreground mt-0.5">{ov.todayAlerts}</div>
-          <div className="text-[11px] text-muted-foreground">dip-buys emailed</div>
+          <div className={`text-2xl font-bold mt-0.5 ${st && (st.closed || st.open) ? pos(st.pnlSar) : "text-foreground"}`}>
+            {st && (st.closed || st.open) ? sarSigned(st.pnlSar) : "0 SAR"}
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            {st ? `${st.open} of ${st.maxPositions} positions open · ${st.closed} closed` : "paper portfolio"}
+          </div>
         </Link>
       </div>
     </div>

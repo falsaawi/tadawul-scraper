@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runDailyReport, scoreDay, buildReport, riyadhDate } from "@/lib/trade-tracker";
+import { runDailyReport } from "@/lib/trade-tracker";
+import { runStrategy, buildStrategyEmail } from "@/lib/momentum";
+import { sendEmail } from "@/lib/alerts";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-// End-of-day P&L tracker: scores the day's emailed dip-buys and emails the
-// daily + accumulated summary. Guarded by CRON_SECRET (excluded from login).
-//   GET                 -> score today + send the EOD email (the cron path)
-//   GET ?preview=1      -> build today's report and send it, without needing the cron
-//   GET ?date=YYYY-MM-DD&dry=1 -> score that day and return JSON, no email
+// End-of-day run of the new-high strategy. Guarded by CRON_SECRET (excluded
+// from the login gate).
+//   GET            -> advance the paper portfolio and email the summary (the cron path)
+//   GET ?noemail=1 -> advance and save, but send nothing
+//   GET ?dry=1     -> compute the latest day and return it; nothing saved or sent
+//   GET ?resend=1  -> email the latest saved summary again
 export async function GET(request: NextRequest) {
   if (process.env.CRON_SECRET) {
     const authHeader = request.headers.get("authorization");
@@ -17,17 +20,16 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const url = new URL(request.url);
-  const date = url.searchParams.get("date") || riyadhDate();
-
+  const q = new URL(request.url).searchParams;
   try {
-    if (url.searchParams.get("dry") === "1") {
-      const s = await scoreDay(date);
-      const { today, accumulated } = await buildReport(date);
-      return NextResponse.json({ dry: true, date, ...s, today, accumulated });
+    if (q.get("dry") === "1") return NextResponse.json(await runStrategy({ dry: true }));
+    if (q.get("resend") === "1") {
+      const m = await buildStrategyEmail();
+      if (!m) return NextResponse.json({ sent: false, reason: "nothing saved yet" });
+      const r = await sendEmail(m.subject, m.html, m.text);
+      return NextResponse.json({ sent: r.ok, error: r.ok ? undefined : r.error, subject: m.subject });
     }
-    const result = await runDailyReport();
-    return NextResponse.json(result);
+    return NextResponse.json(await runDailyReport({ email: q.get("noemail") !== "1" }));
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : String(e) },

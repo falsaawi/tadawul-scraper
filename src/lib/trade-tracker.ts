@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { sendEmail } from "./alerts";
 import { snapshotNetWorth } from "./net-worth";
+import { runStrategyDaily } from "./momentum";
 
 // Cost + sizing assumptions for the P&L tracker.
 const COMM = 0.00155; // commission per side (Saudi retail ~15.5 bps)
@@ -264,22 +265,12 @@ export async function buildReport(date: string) {
   return { subject, html, text, today: td, accumulated: acc };
 }
 
-// Score today and email the end-of-day summary. Called by the EOD cron.
-export async function runDailyReport(): Promise<Record<string, unknown>> {
+// End-of-day cron: record the market benchmark and net worth, then advance the
+// new-high strategy and email its summary. (The intraday dip-buy alerts were
+// retired on 2026-12-29; their scored record above is kept as an archive.)
+export async function runDailyReport(opts: { email?: boolean } = {}): Promise<Record<string, unknown>> {
   const date = riyadhDate();
-  const s = await scoreDay(date);
   await computeMarketDay(date).catch(() => null);
   await snapshotNetWorth(date).catch(() => null);
-  const any = await prisma.tradeOutcome.count();
-  if (any === 0) return { sent: false, reason: "no outcomes yet", ...s };
-  const { subject, html, text, today, accumulated } = await buildReport(date);
-  const r = await sendEmail(subject, html, text);
-  return {
-    sent: r.ok,
-    error: r.ok ? undefined : r.error,
-    scored: s.scored,
-    todayTrades: today.n,
-    todayPnl: Math.round(today.pnl),
-    accumPnl: Math.round(accumulated.pnl),
-  };
+  return runStrategyDaily(opts);
 }

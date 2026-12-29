@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { scrapeMarketData } from "@/lib/scraper";
 import { isTradingHours } from "@/lib/trading-hours";
-import { runAlerts } from "@/lib/alerts";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -53,20 +52,12 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Evaluate intraday signals on the fresh snapshot and email new ones.
-    // Never let an alert failure fail the scrape.
-    let alerts: Record<string, unknown> = { sent: false };
-    try {
-      alerts = await runAlerts();
-    } catch (e) {
-      alerts = { sent: false, error: e instanceof Error ? e.message : String(e) };
-    }
-
+    // The intraday dip-buy emails were retired on 2026-12-29 (they lost money
+    // after costs on ~97% of days tested); the scrape now only records the tape.
     return NextResponse.json({
       success: true,
       sessionId: session.id,
       rowCount: result.records.length,
-      alerts,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

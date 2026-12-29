@@ -519,3 +519,38 @@ model WatchItem {
 
   @@index([tray, slot])
 }
+
+// New-high strategy (paper portfolio). One row per processed trading day:
+// the market filter and the decisions taken at that day's close.
+model StrategyDay {
+  date        String @id // 'YYYY-MM-DD' (Riyadh)
+  gateOn      Int // 1 = market filter on
+  gapPct      Float // index vs its 200-day average, as a fraction
+  liquidCount Int
+  newHighs    String // JSON [{symbol,close,medVal}]
+  buys        String // JSON [symbol] queued for the next open
+  sells       String // JSON [{symbol,reason}] queued for the next open
+  fills       String // JSON {buys:[{symbol,price}], sells:[{symbol,price,netPct}]} executed at this day's open
+  openCount   Int
+}
+
+// One row per paper trade of the new-high strategy.
+model StrategyPosition {
+  id             Int     @id @default(autoincrement())
+  symbol         String
+  name           String?
+  rank           Int     @default(0)
+  signalDate     String
+  entryDate      String?
+  entryPrice     Float?
+  lastDate       String?
+  lastPrice      Float?
+  exitSignalDate String?
+  exitReason     String?
+  exitDate       String?
+  exitPrice      Float?
+  netPct         Float?
+  status         String // pending | open | exiting | closed
+
+  @@index([status])
+}

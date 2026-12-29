@@ -17,8 +17,10 @@ export function isTradingHours(): boolean {
   const hours = riyadh.getHours();
   const minutes = riyadh.getMinutes();
   const timeInMinutes = hours * 60 + minutes;
-  // 10:00 AM = 600, 3:05 PM = 905 (5 min buffer after close)
-  return timeInMinutes >= 600 && timeInMinutes <= 905;
+  // 10:00 AM = 600 to 3:25 PM = 925. Continuous trading stops at 3:00 PM, but
+  // the closing auction prints the official close at 3:10 PM; scraping until
+  // 3:25 PM gives the end-of-day strategy run that closing price.
+  return timeInMinutes >= 600 && timeInMinutes <= 925;
 }
 
 export function getTradingStatus(): {
